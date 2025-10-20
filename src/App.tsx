@@ -1,5 +1,5 @@
-import { createMemo, For, onCleanup } from 'solid-js'
-
+import { createEffect, createMemo, createSignal, For, onCleanup } from 'solid-js'
+import { useWindowScrollPosition } from '@solid-primitives/scroll';
 import './index.css'
 
 import {
@@ -117,7 +117,7 @@ function App() {
                   <th
                     style={{
                       display: 'flex',
-                      width: `${header.getSize()}`,
+                      width: `${header.getSize()}px`,
                     }}
                   >
                     <div
@@ -174,6 +174,7 @@ function TableBodyWrapper(props: TableBodyWrapperProps) {
 
   const rowVirtualizer = createVirtualizer<HTMLDivElement, HTMLTableRowElement>({
     count: rows.length,
+    useAnimationFrameWithResizeObserver: true,
     estimateSize: () => 33, // estimate row height for accurate scrollbar dragging
     getScrollElement: () => props.tableContainerRef,
     // measure dynamic row height, except in firefox because it measures table border height incorrectly
@@ -193,6 +194,7 @@ function TableBodyWrapper(props: TableBodyWrapperProps) {
       // })
     },
   })
+  rowVirtualizer.targetWindow = window;
 
 
   // Set up the interval when the component mounts
@@ -221,18 +223,38 @@ interface TableBodyProps {
 
 function TableBody({ rowVirtualizer, table, rowRefsMap }: TableBodyProps) {
   const { rows } = table.getRowModel()
-  const virtualRowIndexes = rowVirtualizer.getVirtualIndexes()
+  // let virtualRowIndexes = rowVirtualizer.getVirtualIndexes()
+  const [virtualRowIndexes, setVirtualRowIndexes] = createSignal(rowVirtualizer.getVirtualIndexes()); // Initialize a signal for the counter
+
+  const interval = setInterval(
+    () => {
+      const newVirtualRowIndexes = rowVirtualizer.getVirtualIndexes();
+      if (virtualRowIndexes().join() !== newVirtualRowIndexes.join()) {
+        setVirtualRowIndexes(newVirtualRowIndexes);
+      }
+    },
+    16
+  );
+
+  onCleanup(() => clearInterval(interval)); // Clear the i
+
+  const handleScroll = (e: any) => {
+    // Perform actions based on scroll position change
+    console.log('Scroll Top:', e.target.scrollTop);
+    console.log('Scroll Left:', e.target.scrollLeft);
+  };
 
   console.log('virtualRowIndexes = ', virtualRowIndexes);
   return (
     <tbody
+      onScroll={handleScroll}
       style={{
         display: 'grid',
         height: `${rowVirtualizer.getTotalSize()}px`, // tells scrollbar how big the table is
         position: 'relative', // needed for absolute positioning of rows
       }}
     >
-    <For each={virtualRowIndexes}>
+    <For each={virtualRowIndexes()}>
       {virtualRowIndex => {
         const row = rows[virtualRowIndex];
         console.log('row = ', row);
@@ -279,7 +301,7 @@ function TableBodyRow(props: TableBodyRowProps) {
             <td
               style={{
                 display: 'flex',
-                width: `${cell.column.getSize()}`,
+                width: `${cell.column.getSize()}px`,
               }}
             >
               {flexRender(cell.column.columnDef.cell, cell.getContext())}

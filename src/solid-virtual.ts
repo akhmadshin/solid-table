@@ -70,7 +70,9 @@ function createVirtualizerBase<
           instance: Virtualizer<TScrollElement, TItemElement>,
           sync: boolean,
         ) => {
-          instance._willUpdate()
+          setTimeout(() => {
+            instance._willUpdate();
+          }, 0)
           setVirtualItems(
             reconcile(instance.getVirtualItems(), {
               key: 'index',
